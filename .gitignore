@@ -4,8 +4,13 @@
 !.env.example
 
 # Java / Maven
-backend/target/
+/backend/target/
 *.class
+*.iml
+.classpath
+.project
+.settings/
+.factorypath
 
 # Python
 __pycache__/

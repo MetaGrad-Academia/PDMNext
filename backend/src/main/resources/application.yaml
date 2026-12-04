@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: backend
+  datasource:
+    url: jdbc:postgresql://localhost:5433/vehicle_db
+    username: postgres
+    password: postgres
+  cassandra:
+    contact-points: "localhost"
+    port: "9042"
+    keyspace-name: "pdm_next"
+    local-datacenter: datacenter1
+server:
+  port: 8085
