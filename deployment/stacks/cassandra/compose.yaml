@@ -1,0 +1,26 @@
+services:
+  cassandra:
+    image: cassandra:5.0
+    container_name: cassandra-db
+    restart: unless-stopped
+    ports:
+      - "9042:9042"
+    volumes:
+      - cassandra_data:/var/lib/cassandra
+    networks:
+      - spark-network
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE CLUSTER'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+volumes:
+  cassandra_data:
+    name: deployment_cassandra_data
+
+networks:
+  spark-network:
+    name: spark-network
+    driver: bridge
