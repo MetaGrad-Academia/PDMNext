@@ -10,5 +10,16 @@ spring:
     port: "9042"
     keyspace-name: "pdm_next"
     local-datacenter: datacenter1
+  kafka:
+    bootstrap-servers: localhost:9092
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        "[enable.idempotence]": true
+        acks: all
 server:
   port: 8085
+pdm:
+  kafka:
+    topic: parts-by-module
