@@ -37,4 +37,13 @@ with DAG(
         """,
     )
 
-    ingest >> transform
+    publish = BashOperator(
+        task_id="PUBLISH_TO_KAFKA",
+        retries=0,
+        bash_command="""
+            curl --fail-with-body --silent --show-error \
+                -X POST http://host.docker.internal:8085/api/parts/publish
+        """,
+    )
+
+    ingest >> transform >> publish
