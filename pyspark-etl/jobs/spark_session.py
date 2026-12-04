@@ -46,14 +46,19 @@ def get_host_ip():
     return addresses[0]
 
 
-HOST_IP = get_host_ip()
+HOST_IP = os.environ.get("HOST_IP")
+if not all(
+    os.environ.get(name)
+    for name in ("SPARK_DRIVER_HOST", "CASSANDRA_HOST", "POSTGRES_URL")
+):
+    HOST_IP = HOST_IP or get_host_ip()
 
 # Address the executors use to reach the driver. Set it when the driver itself runs
 # in a container (e.g. Airflow) on the Spark network.
-SPARK_DRIVER_HOST = os.environ.get("SPARK_DRIVER_HOST", HOST_IP)
+SPARK_DRIVER_HOST = os.environ.get("SPARK_DRIVER_HOST") or HOST_IP
 
 # Override these when the job runs inside the Docker network (e.g. from Airflow).
-CASSANDRA_HOST = os.environ.get("CASSANDRA_HOST", HOST_IP)
+CASSANDRA_HOST = os.environ.get("CASSANDRA_HOST") or HOST_IP
 
 
 def create_spark():

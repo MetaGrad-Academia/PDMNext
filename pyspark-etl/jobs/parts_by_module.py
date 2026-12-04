@@ -3,8 +3,9 @@
 Spark setup is provided by spark_session; dependencies are loaded from the sibling
 jars/ directory and shipped to the executors.
 The Spark master defaults to spark://localhost:7077 (override with SPARK_MASTER_URL).
-HOST_IP defaults to the Windows WSL virtual adapter's IPv4 address. Set HOST_IP
-explicitly when running outside Windows or when a different address is required.
+HOST_IP defaults to the Windows WSL virtual adapter's IPv4 address when a network
+address is missing. Outside Windows, set HOST_IP or supply SPARK_DRIVER_HOST,
+CASSANDRA_HOST and POSTGRES_URL explicitly.
 The write payload uses Cassandra column names; internal PostgreSQL IDs are omitted.
 """
 
@@ -14,7 +15,7 @@ from spark_session import HOST_IP, create_spark
 from pyspark.sql import functions as F
 
 
-POSTGRES_URL = os.environ.get("POSTGRES_URL", f"jdbc:postgresql://{HOST_IP}:5433/vehicle_db")
+POSTGRES_URL = os.environ.get("POSTGRES_URL") or f"jdbc:postgresql://{HOST_IP}:5433/vehicle_db"
 
 POSTGRES_OPTIONS = {
     "user": "postgres",
