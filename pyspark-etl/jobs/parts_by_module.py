@@ -1,85 +1,17 @@
 """Run in a fresh notebook kernel against the Dockerized Spark standalone cluster.
 
-Dependencies are loaded from the sibling jars/ directory and shipped to the
-executors.
+Spark setup is provided by spark_session; dependencies are loaded from the sibling
+jars/ directory and shipped to the executors.
 The Spark master defaults to spark://localhost:7077 (override with SPARK_MASTER_URL).
+HOST_IP defaults to the Windows WSL virtual adapter's IPv4 address. Set HOST_IP
+explicitly when running outside Windows or when a different address is required.
 The write payload uses Cassandra column names; internal PostgreSQL IDs are omitted.
 """
 
 import os
-from pathlib import Path
 
-os.environ["JAVA_TOOL_OPTIONS"] = "-Duser.timezone=Asia/Kolkata"
-
-from pyspark import SparkContext
-from pyspark.sql import SparkSession, functions as F
-
-
-SPARK_MASTER = os.environ.get("SPARK_MASTER_URL", "spark://localhost:7077")
-# LAN IP of the Windows host, reachable from both Windows and the Docker containers
-# (host.docker.internal resolves to an unreachable address on Windows).
-# ipconfig output for the vEthernet (WSL (Hyper-V firewall)) interface shows 192.168.48.1
-HOST_IP = "192.168.48.1"
-
-# Address the executors use to reach the driver. Set it when the driver itself runs
-# in a container (e.g. Airflow) on the Spark network.
-SPARK_DRIVER_HOST = os.environ.get("SPARK_DRIVER_HOST", HOST_IP)
-
-# Override these when the job runs inside the Docker network (e.g. from Airflow).
-CASSANDRA_HOST = os.environ.get("CASSANDRA_HOST", HOST_IP)
-
-
-def create_spark():
-    if SparkContext._gateway is not None:
-        raise RuntimeError(
-            "Run this script in a fresh Python process, or restart the notebook "
-            "kernel, to load the PostgreSQL and Cassandra dependencies."
-        )
-
-    jar_dir = Path(__file__).resolve().parent.parent / "jars"
-    if not jar_dir.is_dir():
-        raise FileNotFoundError(f"JAR directory not found: {jar_dir}")
-    jdbc_jar = jar_dir / "postgresql-42.7.15.jar"
-    cassandra_dir = jar_dir / "cassandra-deps" / "lib"
-    required_jars = [
-        jdbc_jar,
-        cassandra_dir / "spark-cassandra-connector_2.12-3.5.1.jar",
-        cassandra_dir / "spark-cassandra-connector-driver_2.12-3.5.1.jar",
-    ]
-    for jar in required_jars:
-        if not jar.is_file():
-            raise FileNotFoundError(f"Required dependency JAR not found: {jar}")
-
-    # Use Spark's own Scala and SLF4J versions.
-    cassandra_jars = sorted(
-        jar for jar in cassandra_dir.glob("*.jar")
-        if not jar.name.startswith(("scala-library-", "scala-reflect-", "slf4j-api-"))
-    )
-    classpath = os.pathsep.join(str(jar) for jar in [jdbc_jar, *cassandra_jars])
-
-    # The executors run in Docker and don't have these JARs, so the driver ships them.
-    cluster_jars = ",".join(
-        jar.as_uri() for jar in [jdbc_jar, *cassandra_jars]
-    )
-
-    return (
-        SparkSession.builder
-        .appName("PDMNext")
-        .master(SPARK_MASTER)
-        .config("spark.driver.extraClassPath", classpath)
-        .config("spark.jars", cluster_jars)
-        # Executors in Docker call back to the driver running on the host.
-        .config("spark.driver.host", SPARK_DRIVER_HOST)
-        .config("spark.driver.bindAddress", "0.0.0.0")
-        .config("spark.driver.port", "40000")
-        .config("spark.blockManager.port", "40001")
-        .config("spark.executor.extraJavaOptions", "-Duser.timezone=Asia/Kolkata")
-        .config("spark.sql.session.timeZone", "Asia/Kolkata")
-        .config("spark.cassandra.connection.host", CASSANDRA_HOST)
-        .config("spark.cassandra.connection.port", "9042")
-        .config("spark.cassandra.connection.localDC", "datacenter1")
-        .getOrCreate()
-    )
+from spark_session import HOST_IP, create_spark
+from pyspark.sql import functions as F
 
 
 POSTGRES_URL = os.environ.get("POSTGRES_URL", f"jdbc:postgresql://{HOST_IP}:5433/vehicle_db")
